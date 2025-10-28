@@ -9,9 +9,17 @@ export interface MikroEventOptions {
    */
   maxListeners?: number;
   /**
+   * @description Will mute any non-critical messages.
+   */
+  isSilent?: boolean;
+  /**
    * Custom error handler to trigger on any errors.
    */
-  errorHandler?: (error: Error | string, eventName?: string, data?: any) => void;
+  errorHandler?: (
+    error: Error | string,
+    eventName?: string,
+    data?: any
+  ) => void;
 }
 
 /**

@@ -78,9 +78,14 @@ events.on('task.deleted', (taskId: string) => {
   console.log(`[EVENT] Task deleted: ${taskId}`);
 });
 
-events.on('task.assigned', (data: { taskId: string; assignedTo: string; task: Task }) => {
-  console.log(`[EVENT] Task assigned: ${data.task.title} to ${data.assignedTo}`);
-});
+events.on(
+  'task.assigned',
+  (data: { taskId: string; assignedTo: string; task: Task }) => {
+    console.log(
+      `[EVENT] Task assigned: ${data.task.title} to ${data.assignedTo}`
+    );
+  }
+);
 
 events.on('api.error', (error: any) => {
   console.error(`[EVENT] API Error: ${error}`);
@@ -203,7 +208,8 @@ app.post('/tasks', async (c: any) => {
 
   const result = await events.emit('task.created', newTask);
 
-  if (!result.success) console.error('Failed to emit task.created event:', result.errors);
+  if (!result.success)
+    console.error('Failed to emit task.created event:', result.errors);
 
   return c.json(newTask, 201);
 });
@@ -238,7 +244,8 @@ app.put('/tasks/:id', async (c: any) => {
 
   await events.emit('task.updated', updatedTask);
 
-  if (!wasCompleted && updatedTask.completed) await events.emit('task.completed', updatedTask);
+  if (!wasCompleted && updatedTask.completed)
+    await events.emit('task.completed', updatedTask);
 
   return c.json(updatedTask);
 });
@@ -292,7 +299,9 @@ app.get('/admin/health-check', async (c: any) => {
  * @description Task due soon check - simulates a scheduled job.
  */
 app.get('/admin/check-due-tasks', async (c: any) => {
-  const uncompletedTasks = Object.values(tasks).filter((task) => !task.completed);
+  const uncompletedTasks = Object.values(tasks).filter(
+    (task) => !task.completed
+  );
 
   for (const task of uncompletedTasks) {
     await events.emit('task.due-soon', {
@@ -359,7 +368,11 @@ app.post('/admin/assign-task/:id', async (c: any) => {
 app.post('/admin/batch/complete-tasks', async (c: any) => {
   const body = await c.body;
 
-  if (!body.taskIds || !Array.isArray(body.taskIds) || body.taskIds.length === 0) {
+  if (
+    !body.taskIds ||
+    !Array.isArray(body.taskIds) ||
+    body.taskIds.length === 0
+  ) {
     await events.emit('api.error', {
       type: 'validation_error',
       details: 'taskIds array is required',
@@ -454,5 +467,7 @@ app.post('/webhook/events/middleware', eventMiddleware as any, async () => {
   console.log('- GET  /admin/check-due-tasks        Check for due tasks');
   console.log('- POST /admin/assign-task/:id        Assign a task');
   console.log('- POST /admin/batch/complete-tasks   Complete multiple tasks');
-  console.log('- POST /webhook/events               Webhook for incoming events');
+  console.log(
+    '- POST /webhook/events               Webhook for incoming events'
+  );
 })();

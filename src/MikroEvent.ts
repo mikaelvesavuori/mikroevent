@@ -1,14 +1,18 @@
 import { EventEmitter } from 'node:events';
 
-import type { EmitResult, MikroEventOptions, Target, TargetUpdate } from './interfaces/index.js';
-
-/**
+import type {
+  EmitResult,
+  MikroEventOptions,
+  Target,
+  TargetUpdate
+} from './interfaces/index.js'; /**
  * @description MikroEvent is an ultra-lightweight, Node-native
  * way to handle events, both in-process (as EventEmitter events)
  * or across systems via HTTP(S) using Fetch.
  *
  * @example
  * const events = new MikroEvent();
+ * const events = new MikroEvent({ isSilent: false }); // For muting non-critical messages
  *
  * events.addTarget({ name: 'internal', events: ['user.created'] });
  * events.addTarget({ name: 'external', url: 'https://api.mydomain.com', events: ['user.created'] });
@@ -31,7 +35,8 @@ export class MikroEvent {
     else this.emitter.setMaxListeners(options?.maxListeners || 10);
 
     this.options = {
-      errorHandler: options?.errorHandler || ((error) => console.error(error))
+      errorHandler: options?.errorHandler || ((error) => console.error(error)),
+      isSilent: options?.isSilent || false
     };
   }
 
@@ -51,7 +56,8 @@ export class MikroEvent {
 
     const results = targets.map((target) => {
       if (this.targets[target.name]) {
-        console.error(`Target with name '${target.name}' already exists.`);
+        if (!this.options.isSilent)
+          console.error(`Target with name '${target.name}' already exists.`);
         return false;
       }
 
@@ -84,7 +90,8 @@ export class MikroEvent {
 
     if (update.url !== undefined) target.url = update.url;
 
-    if (update.headers) target.headers = { ...target.headers, ...update.headers };
+    if (update.headers)
+      target.headers = { ...target.headers, ...update.headers };
 
     if (update.events) target.events = update.events;
 
@@ -132,7 +139,10 @@ export class MikroEvent {
   /**
    * @description Register an event handler for internal events.
    */
-  public on<T = any>(eventName: string, handler: (data: T) => void | Promise<void>): this {
+  public on<T = any>(
+    eventName: string,
+    handler: (data: T) => void | Promise<void>
+  ): this {
     this.emitter.on(eventName, handler);
     return this;
   }
@@ -140,7 +150,10 @@ export class MikroEvent {
   /**
    * @description Remove an event handler.
    */
-  public off<T = any>(eventName: string, handler: (data: T) => void | Promise<void>): this {
+  public off<T = any>(
+    eventName: string,
+    handler: (data: T) => void | Promise<void>
+  ): this {
     this.emitter.off(eventName, handler);
     return this;
   }
@@ -148,7 +161,10 @@ export class MikroEvent {
   /**
    * @description Register a one-time event handler.
    */
-  public once<T = any>(eventName: string, handler: (data: T) => void | Promise<void>): this {
+  public once<T = any>(
+    eventName: string,
+    handler: (data: T) => void | Promise<void>
+  ): this {
     this.emitter.once(eventName, handler);
     return this;
   }
@@ -165,14 +181,19 @@ export class MikroEvent {
       errors: []
     };
 
-    const makeError = (targetName: string, eventName: string, error: Error) => ({
+    const makeError = (
+      targetName: string,
+      eventName: string,
+      error: Error
+    ) => ({
       target: targetName,
       event: eventName,
       error
     });
 
     const targets = Object.values(this.targets).filter(
-      (target) => target.events.includes(eventName) || target.events.includes('*')
+      (target) =>
+        target.events.includes(eventName) || target.events.includes('*')
     );
 
     // Emit all internal events first
@@ -182,7 +203,8 @@ export class MikroEvent {
         try {
           this.emitter.emit(eventName, data);
         } catch (error) {
-          const actualError = error instanceof Error ? error : new Error(String(error));
+          const actualError =
+            error instanceof Error ? error : new Error(String(error));
 
           result.errors.push({
             target: target.name,
@@ -190,7 +212,7 @@ export class MikroEvent {
             error: actualError
           });
 
-          // @ts-ignore
+          // @ts-expect-error
           this.options.errorHandler(actualError, eventName, data);
 
           result.success = false;
@@ -203,7 +225,7 @@ export class MikroEvent {
     if (externalTargets.length > 0) {
       const promises = externalTargets.map(async (target) => {
         try {
-          // @ts-ignore
+          // @ts-expect-error
           const response = await fetch(target.url, {
             method: 'POST',
             headers: {
@@ -222,17 +244,18 @@ export class MikroEvent {
 
             result.errors.push(makeError(target.name, eventName, httpError));
 
-            // @ts-ignore
+            // @ts-expect-error
             this.options.errorHandler(httpError, eventName, data);
 
             result.success = false;
           }
         } catch (error) {
-          const actualError = error instanceof Error ? error : new Error(String(error));
+          const actualError =
+            error instanceof Error ? error : new Error(String(error));
 
           result.errors.push(makeError(target.name, eventName, actualError));
 
-          // @ts-ignore
+          // @ts-expect-error
           this.options.errorHandler(actualError, eventName, data);
 
           result.success = false;
@@ -261,13 +284,15 @@ export class MikroEvent {
   public async handleIncomingEvent(body: string | object): Promise<void> {
     try {
       const { eventName, data } =
-        typeof body === 'string' ? JSON.parse(body) : (body as { eventName: string; data: any });
+        typeof body === 'string'
+          ? JSON.parse(body)
+          : (body as { eventName: string; data: any });
 
       process.nextTick(() => {
         try {
           this.emitter.emit(eventName, data);
         } catch (error) {
-          // @ts-ignore
+          // @ts-expect-error
           this.options.errorHandler(
             error instanceof Error ? error : new Error(String(error)),
             eventName,
@@ -276,7 +301,7 @@ export class MikroEvent {
         }
       });
     } catch (error) {
-      // @ts-ignore
+      // @ts-expect-error
       this.options.errorHandler(
         error instanceof Error ? error : new Error(String(error)),
         'parse_event'
@@ -294,6 +319,7 @@ export class MikroEvent {
    * await middleware(req, res, next);
    */
   public createMiddleware() {
+    // biome-ignore lint/complexity/noBannedTypes: OK
     return async (req: any, res: any, next?: Function) => {
       if (req.method !== 'POST') {
         if (next) next();
@@ -312,6 +338,7 @@ export class MikroEvent {
         }
       } else {
         let body = '';
+        // biome-ignore lint/suspicious/noAssignInExpressions: OK
         req.on('data', (chunk: Buffer) => (body += chunk.toString()));
 
         req.on('end', async () => {

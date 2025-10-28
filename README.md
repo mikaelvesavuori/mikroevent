@@ -53,6 +53,8 @@ mikroEvent.on('user.created', handler);
 await mikroEvent.emit('user.created', { id: '123', name: 'Test User' });
 ```
 
+Check out the [integration tests](tests/integration/index.ts) for a bigger, practical example of how MikroEvent works.
+
 ### Updating a target
 
 ```typescript
@@ -111,9 +113,11 @@ const errorHandler = () => console.error('Run this on errors');
 const mikroEvent = new MikroEvent({ errorHandler });
 ```
 
-## Bigger example
+You can mute any non-critical message with the `isSilent` property set to false.
 
-Check out the [integration tests](tests/integration/index.ts) for a bigger, practical example of how MikroEvent works.
+```typescript
+const mikroEvent = new MikroEvent({ isSilent: false });
+```
 
 ## License
 

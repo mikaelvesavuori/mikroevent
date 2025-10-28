@@ -12,6 +12,7 @@ beforeEach(() => {
   return new Promise<void>((resolve) => {
     testServer = http.createServer((req, res) => {
       let body = '';
+      // biome-ignore lint/suspicious/noAssignInExpressions: OK
       req.on('data', (chunk) => (body += chunk.toString()));
 
       req.on('end', () => {
@@ -46,13 +47,15 @@ beforeEach(() => {
   });
 });
 
-afterEach(() => new Promise<void>((resolve) => testServer.close(() => resolve())));
+afterEach(
+  () => new Promise<void>((resolve) => testServer.close(() => resolve()))
+);
 
 describe('Initialization', () => {
   test('It should initialize with empty targets and custom error handler', () => {
     const errorHandler = vi.fn();
     const mikroEvent = new MikroEvent({ errorHandler });
-    // @ts-ignore
+    // @ts-expect-error
     expect(mikroEvent.targets).toEqual({});
   });
 
@@ -60,7 +63,7 @@ describe('Initialization', () => {
     test('It should set default max listeners to 10 when not specified', () => {
       const mikroEvent = new MikroEvent();
 
-      // @ts-ignore - Access private emitter to verify maxListeners
+      // @ts-expect-error - Access private emitter to verify maxListeners
       const emitterMaxListeners = mikroEvent.emitter.getMaxListeners();
 
       expect(emitterMaxListeners).toBe(10);
@@ -69,7 +72,7 @@ describe('Initialization', () => {
     test('It should set custom max listeners when specified in options', () => {
       const mikroEvent = new MikroEvent({ maxListeners: 50 });
 
-      // @ts-ignore - Access private emitter to verify maxListeners
+      // @ts-expect-error - Access private emitter to verify maxListeners
       const emitterMaxListeners = mikroEvent.emitter.getMaxListeners();
 
       expect(emitterMaxListeners).toBe(50);
@@ -97,7 +100,7 @@ describe('Initialization', () => {
     test('It should respect zero maxListeners for unlimited listeners', () => {
       const mikroEvent = new MikroEvent({ maxListeners: 0 });
 
-      // @ts-ignore
+      // @ts-expect-error
       const emitterMaxListeners = mikroEvent.emitter.getMaxListeners();
 
       expect(emitterMaxListeners).toBe(0);
@@ -157,7 +160,7 @@ describe('Target management', () => {
     consoleSpy.mockRestore();
   });
 
-  test('It should update a target successfully', () => {
+  test('It should update a target successfully without headers', () => {
     const mikroEvent = new MikroEvent();
 
     mikroEvent.addTarget({
@@ -168,6 +171,25 @@ describe('Target management', () => {
 
     const result = mikroEvent.updateTarget('system_a', {
       url: 'http://localhost:9000',
+      events: ['user.updated']
+    });
+
+    expect(result).toBe(true);
+  });
+
+  test('It should update a target successfully with headers', () => {
+    const mikroEvent = new MikroEvent();
+
+    mikroEvent.addTarget({
+      name: 'system_a',
+      url: 'http://localhost:8000',
+      headers: { Authorization: 'my-token' },
+      events: ['user.created']
+    });
+
+    const result = mikroEvent.updateTarget('system_a', {
+      url: 'http://localhost:9000',
+      headers: { Authorization: 'my-token' },
       events: ['user.updated']
     });
 
@@ -199,7 +221,10 @@ describe('Target management', () => {
       events: ['user.created']
     });
 
-    const result = mikroEvent.addEventToTarget('system_a', ['user.updated', 'user.deleted']);
+    const result = mikroEvent.addEventToTarget('system_a', [
+      'user.updated',
+      'user.deleted'
+    ]);
 
     expect(result).toBe(true);
 
@@ -218,7 +243,10 @@ describe('Target management', () => {
   test('It should not add events to a target that does not exist', () => {
     const mikroEvent = new MikroEvent();
 
-    const result = mikroEvent.addEventToTarget('system_a', ['user.updated', 'user.deleted']);
+    const result = mikroEvent.addEventToTarget('system_a', [
+      'user.updated',
+      'user.deleted'
+    ]);
 
     expect(result).toBe(false);
   });
@@ -486,7 +514,10 @@ describe('External event communication', () => {
     const handler = vi.fn();
     mikroEvent.on('user.created', handler);
 
-    const result = await mikroEvent.emit('user.created', { id: '123', name: 'Test User' });
+    const result = await mikroEvent.emit('user.created', {
+      id: '123',
+      name: 'Test User'
+    });
 
     expect(handler).toHaveBeenCalled();
 
@@ -572,7 +603,9 @@ describe('Server integration', () => {
       const errorHandler = vi.fn();
       const mikroEvent = new MikroEvent({ errorHandler });
 
-      await expect(mikroEvent.handleIncomingEvent('{ invalid json }')).rejects.toThrow();
+      await expect(
+        mikroEvent.handleIncomingEvent('{ invalid json }')
+      ).rejects.toThrow();
 
       expect(errorHandler).toHaveBeenCalled();
     });
@@ -673,9 +706,9 @@ describe('Server integration', () => {
       expect(req.on).toHaveBeenCalledWith('data', expect.any(Function));
       expect(req.on).toHaveBeenCalledWith('end', expect.any(Function));
 
-      // @ts-ignore
+      // @ts-expect-error
       dataHandler(eventData);
-      // @ts-ignore
+      // @ts-expect-error
       endHandler();
 
       // Need a small delay as event processing is asynchronous (nextTick)
@@ -715,9 +748,9 @@ describe('Server integration', () => {
 
       await middleware(req, res, next);
 
-      // @ts-ignore
+      // @ts-expect-error
       dataHandler('{ invalid: json }');
-      // @ts-ignore
+      // @ts-expect-error
       endHandler();
 
       await new Promise((resolve) => setTimeout(resolve, 10));
@@ -776,7 +809,9 @@ describe('Server integration', () => {
       await middleware(req, res, next);
 
       expect(res.statusCode).toBe(400);
-      expect(res.end).toHaveBeenCalledWith(JSON.stringify({ error: 'Invalid event format' }));
+      expect(res.end).toHaveBeenCalledWith(
+        JSON.stringify({ error: 'Invalid event format' })
+      );
       expect(next).toHaveBeenCalledWith(
         expect.objectContaining({ message: 'Invalid event format' })
       );

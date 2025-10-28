@@ -66,17 +66,26 @@ async function runTests() {
       },
       {
         title: 'Build a Time Machine Out of Cardboard',
-        description: 'We only need to go back 5 minutes, so cardboard should suffice'
+        description:
+          'We only need to go back 5 minutes, so cardboard should suffice'
       }
     ];
 
     for (const task of tasks) {
       const result = await apiCall('POST', '/tasks', task);
-      console.log(`   Created task: ${result.data.title} (ID: ${result.data.id})`);
+      console.log(
+        `   Created task: ${result.data.title} (ID: ${result.data.id})`
+      );
 
-      assert(result.status === 201, `Task creation should return 201 status for: ${task.title}`);
+      assert(
+        result.status === 201,
+        `Task creation should return 201 status for: ${task.title}`
+      );
       assert(result.data.id, 'Created task should have an ID');
-      assert(result.data.title === task.title, 'Created task should have the correct title');
+      assert(
+        result.data.title === task.title,
+        'Created task should have the correct title'
+      );
       assert(
         result.data.description === task.description,
         'Created task should have the correct description'
@@ -114,9 +123,15 @@ async function runTests() {
       console.log(`   Task: ${JSON.stringify(taskResult.data)}\n`);
 
       assert(taskResult.status === 200, 'Get task should return 200 status');
-      assert(taskResult.data.id === taskIds[0], 'Retrieved task should have the correct ID');
+      assert(
+        taskResult.data.id === taskIds[0],
+        'Retrieved task should have the correct ID'
+      );
       assert(taskResult.data.title, 'Retrieved task should have a title');
-      assert(taskResult.data.description, 'Retrieved task should have a description');
+      assert(
+        taskResult.data.description,
+        'Retrieved task should have a description'
+      );
 
       // 5. Update a task to completed
       console.log(`✅ Marking task ${taskIds[0]} as completed`);
@@ -127,22 +142,44 @@ async function runTests() {
         `   Updated task: ${updateResult.data.title} (Completed: ${updateResult.data.completed})\n`
       );
 
-      assert(updateResult.status === 200, 'Update task should return 200 status');
-      assert(updateResult.data.id === taskIds[0], 'Updated task should have the correct ID');
-      assert(updateResult.data.completed === true, 'Task should be marked as completed');
+      assert(
+        updateResult.status === 200,
+        'Update task should return 200 status'
+      );
+      assert(
+        updateResult.data.id === taskIds[0],
+        'Updated task should have the correct ID'
+      );
+      assert(
+        updateResult.data.completed === true,
+        'Task should be marked as completed'
+      );
 
       // 6. Assign a task to someone
       if (taskIds.length > 1) {
         const assignee = 'Captain Quirkbeard';
         console.log(`✅ Assigning task ${taskIds[1]} to ${assignee}`);
-        const assignResult = await apiCall('POST', `/admin/assign-task/${taskIds[1]}`, {
-          assignedTo: assignee
-        });
+        const assignResult = await apiCall(
+          'POST',
+          `/admin/assign-task/${taskIds[1]}`,
+          {
+            assignedTo: assignee
+          }
+        );
         console.log(`   Task assigned to: ${assignResult.data.assignedTo}\n`);
 
-        assert(assignResult.status === 200, 'Assign task should return 200 status');
-        assert(assignResult.data.id === taskIds[1], 'Assigned task should have the correct ID');
-        assert(assignResult.data.assignedTo === assignee, `Task should be assigned to ${assignee}`);
+        assert(
+          assignResult.status === 200,
+          'Assign task should return 200 status'
+        );
+        assert(
+          assignResult.data.id === taskIds[1],
+          'Assigned task should have the correct ID'
+        );
+        assert(
+          assignResult.data.assignedTo === assignee,
+          `Task should be assigned to ${assignee}`
+        );
       }
     }
 
@@ -151,8 +188,14 @@ async function runTests() {
     const dueTasksResult = await apiCall('GET', '/admin/check-due-tasks');
     console.log(`   Result: ${JSON.stringify(dueTasksResult.data)}\n`);
 
-    assert(dueTasksResult.status === 200, 'Due tasks check should return 200 status');
-    assert(typeof dueTasksResult.data === 'object', 'Due tasks response should be an object');
+    assert(
+      dueTasksResult.status === 200,
+      'Due tasks check should return 200 status'
+    );
+    assert(
+      typeof dueTasksResult.data === 'object',
+      'Due tasks response should be an object'
+    );
     assert(
       typeof dueTasksResult.data.processed === 'number',
       "Response should contain a 'processed' count"
@@ -167,14 +210,22 @@ async function runTests() {
         taskIds: batchTaskIds,
         initiator: 'test-script'
       });
-      console.log(`   Batch completion results: ${JSON.stringify(batchResult.data)}\n`);
+      console.log(
+        `   Batch completion results: ${JSON.stringify(batchResult.data)}\n`
+      );
 
-      assert(batchResult.status === 200, 'Batch complete should return 200 status');
+      assert(
+        batchResult.status === 200,
+        'Batch complete should return 200 status'
+      );
       assert(
         batchResult.data && typeof batchResult.data === 'object',
         'Batch response should be an object'
       );
-      assert(Array.isArray(batchResult.data.success), "Response should have a 'success' array");
+      assert(
+        Array.isArray(batchResult.data.success),
+        "Response should have a 'success' array"
+      );
       assert(
         batchResult.data.success.length > 0,
         'At least one task should be successfully completed'
@@ -195,13 +246,18 @@ async function runTests() {
     const webhookEvent = {
       eventName: 'custom.cosmic-anomaly-detected',
       data: {
-        message: 'The office coffee machine has started brewing espresso martinis',
+        message:
+          'The office coffee machine has started brewing espresso martinis',
         severity: 'delightful',
         timestamp: new Date().toISOString()
       }
     };
 
-    const webhookResult = await apiCall('POST', '/webhook/events', webhookEvent);
+    const webhookResult = await apiCall(
+      'POST',
+      '/webhook/events',
+      webhookEvent
+    );
     console.log(`   Webhook response: ${JSON.stringify(webhookResult.data)}\n`);
 
     assert(
@@ -229,7 +285,10 @@ async function runTests() {
 
       // Verify the task is actually deleted
       const checkDeleted = await apiCall('GET', `/tasks/${taskIds[0]}`);
-      assert(checkDeleted.status === 404, `Task ${taskIds[0]} should not exist after deletion`);
+      assert(
+        checkDeleted.status === 404,
+        `Task ${taskIds[0]} should not exist after deletion`
+      );
     }
 
     // 11. Check health endpoint
@@ -237,7 +296,10 @@ async function runTests() {
     const healthResult = await apiCall('GET', '/admin/health-check');
     console.log(`   Health check: ${JSON.stringify(healthResult.data)}\n`);
 
-    assert(healthResult.status === 200, 'Health check should return 200 status');
+    assert(
+      healthResult.status === 200,
+      'Health check should return 200 status'
+    );
     assert(
       healthResult.data.status === 'ok' || healthResult.data.healthy === true,
       'System should report healthy status'
