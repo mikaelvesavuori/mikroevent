@@ -16,7 +16,6 @@ dist/
 docs/
 .aws-sam/
 .unikraft/
-package-lock.json
 
 *.pem
 *.db
@@ -133,7 +132,6 @@ coverage
 # Yarn Integrity file
 .yarn-integrity
 
-package-lock.json
 
 # Files generated from tests
 coverage/

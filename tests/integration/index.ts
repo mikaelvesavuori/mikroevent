@@ -1,5 +1,6 @@
 import { MikroServe } from 'mikroserve';
 
+import type { Target } from '../../src/interfaces/index.js';
 import { MikroEvent } from '../../src/MikroEvent.js';
 
 interface Task {
@@ -23,6 +24,31 @@ const events = new MikroEvent({
   }
 });
 
+// External, third-party targets are only enabled when explicitly opted in,
+// so running the integration tests (e.g. in CI) never performs live calls
+// to external services. Set MIKROEVENT_EXTERNAL_TARGETS=true to enable them.
+const externalTargets: Target[] =
+  process.env.MIKROEVENT_EXTERNAL_TARGETS === 'true'
+    ? [
+        {
+          name: 'analytics-service',
+          url: 'https://www.mockachino.com/9d08d723-739e-40/events',
+          headers: {
+            'X-API-Key': 'your-analytics-api-key'
+          },
+          events: ['task.created', 'task.completed', 'api.error']
+        },
+        {
+          name: 'notification-service',
+          url: 'https://www.mockachino.com/9d08d723-739e-40/notify',
+          headers: {
+            Authorization: 'Bearer your-notification-token'
+          },
+          events: ['task.assigned', 'task.due-soon']
+        }
+      ]
+    : [];
+
 events.addTarget([
   {
     name: 'external',
@@ -35,23 +61,7 @@ events.addTarget([
     events: ['*']
   },
 
-  {
-    name: 'analytics-service',
-    url: 'https://www.mockachino.com/9d08d723-739e-40/events',
-    headers: {
-      'X-API-Key': 'your-analytics-api-key'
-    },
-    events: ['task.created', 'task.completed', 'api.error']
-  },
-
-  {
-    name: 'notification-service',
-    url: 'https://www.mockachino.com/9d08d723-739e-40/notify',
-    headers: {
-      Authorization: 'Bearer your-notification-token'
-    },
-    events: ['task.assigned', 'task.due-soon']
-  }
+  ...externalTargets
 ]);
 
 ////////////

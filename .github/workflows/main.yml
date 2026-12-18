@@ -8,20 +8,26 @@ on:
     branches:
       - 'main'
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
+          cache: npm
 
       - name: Install dependencies
-        run: npm install
+        run: npm ci
 
       - name: Compile
         run: npx tsc
@@ -35,4 +41,4 @@ jobs:
           SERVER_PID=$!
           sleep 2
           node tests/integration/run.mjs
-          kill $SERVER_PID
+          kill $SERVER_PID || true

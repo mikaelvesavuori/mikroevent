@@ -9,6 +9,12 @@ export interface MikroEventOptions {
    */
   maxListeners?: number;
   /**
+   * Timeout (in milliseconds) for outbound HTTP requests to external targets.
+   * Defaults to 10000 (10 seconds).
+   * @default 10000
+   */
+  fetchTimeout?: number;
+  /**
    * @description Will mute any non-critical messages.
    */
   isSilent?: boolean;
@@ -67,7 +73,7 @@ export interface EmitResult {
 /**
  * Error after emitting an event or calling with HTTP.
  */
-type EmitError = {
+export type EmitError = {
   target: string;
   event: string;
   error: Error;

@@ -1,7 +1,7 @@
 {
   "name": "mikroevent",
   "description": "Ultra-lightweight, Node-native way to handle events, both in-process (as EventEmitter events) or across systems via HTTP(S).",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "author": "Mikael Vesavuori",
   "license": "MIT",
   "keywords": [
@@ -11,8 +11,13 @@
     "event-driven-architecture",
     "eda"
   ],
+  "types": "lib/index.d.ts",
   "main": "lib/index.js",
   "module": "lib/index.mjs",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=18"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/mikaelvesavuori/mikroevent"
@@ -23,9 +28,11 @@
   "homepage": "https://github.com/mikaelvesavuori/mikroevent",
   "exports": {
     ".": {
+      "types": "./lib/index.d.ts",
       "require": "./lib/index.js",
       "import": "./lib/index.mjs"
-    }
+    },
+    "./package.json": "./package.json"
   },
   "files": [
     "/lib",
@@ -37,12 +44,13 @@
     "generate": "npm run clean && npx tsx tests/utils/generate.ts",
     "test:server": "npx tsx tests/integration/index.ts",
     "test:types": "npx type-coverage --at-least 85 --strict --ignore-files \"tests/**/*.ts\" --ignore-files \"*.ts\" --ignore-files \"src/application/errors/*.ts\" --ignore-files \"testdata/*.ts\"",
-    "test:licenses": "npx license-compliance --direct --allow 'MIT;ISC;0BSD;BSD-2-Clause;BSD-3-Clause;Apache-2.0;Unlicense;CC0-1.0'",
+    "test:licenses": "npx license-compliance --direct --exclude '@biomejs/biome' --allow 'MIT;ISC;0BSD;BSD-2-Clause;BSD-3-Clause;Apache-2.0;Unlicense;CC0-1.0'",
     "test:unit": "npx vitest run --coverage",
     "test:watch": "npx vitest --watch",
     "build": "npm run clean && tsup src --format esm,cjs --dts && mv dist lib",
     "clean": "rm -rf dist && rm -rf lib",
-    "lint": "npx @biomejs/biome check --write ./src ./tests",
+    "lint": "npx @biomejs/biome check ./src ./tests",
+    "lint:fix": "npx @biomejs/biome check --write ./src ./tests",
     "package": "npm pack",
     "prepublishOnly": "npm run build",
     "prepare": "husky"

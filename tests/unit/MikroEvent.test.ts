@@ -1,6 +1,6 @@
+import { EventEmitter } from 'node:events';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { EventEmitter } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { MikroEvent } from '../../src/MikroEvent.js';
@@ -12,8 +12,9 @@ beforeEach(() => {
   return new Promise<void>((resolve) => {
     testServer = http.createServer((req, res) => {
       let body = '';
-      // biome-ignore lint/suspicious/noAssignInExpressions: OK
-      req.on('data', (chunk) => (body += chunk.toString()));
+      req.on('data', (chunk) => {
+        body += chunk.toString();
+      });
 
       req.on('end', () => {
         try {
@@ -818,5 +819,235 @@ describe('Server integration', () => {
 
       vi.restoreAllMocks();
     });
+  });
+});
+
+describe('Robustness fixes', () => {
+  test('It should invoke handlers only once when several internal targets are registered', async () => {
+    const mikroEvent = new MikroEvent();
+
+    mikroEvent.addTarget([
+      { name: 'internal_a', events: ['user.created'] },
+      { name: 'internal_b', events: ['user.created'] }
+    ]);
+
+    const handler = vi.fn();
+    mikroEvent.on('user.created', handler);
+
+    const result = await mikroEvent.emit('user.created', { id: '123' });
+
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(result.success).toBe(true);
+  });
+
+  test('It should route async handler rejections to the error handler', async () => {
+    const errorHandler = vi.fn();
+    const mikroEvent = new MikroEvent({ errorHandler });
+
+    mikroEvent.addTarget({
+      name: 'internal',
+      events: ['boom']
+    });
+
+    mikroEvent.on('boom', async () => {
+      throw new Error('async handler exploded');
+    });
+
+    const result = await mikroEvent.emit('boom', { id: '123' });
+
+    // Give the rejected promise a chance to be observed
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(errorHandler).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'async handler exploded' }),
+      'boom',
+      { id: '123' }
+    );
+    expect(result.success).toBe(true);
+  });
+
+  test('It should remove async-wrapped handlers with off()', async () => {
+    const mikroEvent = new MikroEvent();
+
+    mikroEvent.addTarget({
+      name: 'internal',
+      events: ['user.created']
+    });
+
+    const handler = vi.fn(async () => {});
+    mikroEvent.on('user.created', handler);
+    mikroEvent.off('user.created', handler);
+
+    await mikroEvent.emit('user.created', { id: '123' });
+
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  test('It should reject payloads without a valid eventName (string body)', async () => {
+    const errorHandler = vi.fn();
+    const mikroEvent = new MikroEvent({ errorHandler });
+
+    await expect(
+      mikroEvent.handleIncomingEvent(JSON.stringify({ data: {} }))
+    ).rejects.toThrow();
+
+    await expect(
+      mikroEvent.handleIncomingEvent(JSON.stringify({ eventName: 123 }))
+    ).rejects.toThrow();
+
+    expect(errorHandler).toHaveBeenCalledTimes(2);
+  });
+
+  test('It should reject payloads without a valid eventName (object body)', async () => {
+    const errorHandler = vi.fn();
+    const mikroEvent = new MikroEvent({ errorHandler });
+
+    await expect(
+      mikroEvent.handleIncomingEvent({ data: { id: '1' } })
+    ).rejects.toThrow();
+
+    expect(errorHandler).toHaveBeenCalledTimes(1);
+  });
+
+  test('It should not report an error for a well-formed payload', async () => {
+    const errorHandler = vi.fn();
+    const mikroEvent = new MikroEvent({ errorHandler });
+
+    await mikroEvent.handleIncomingEvent({
+      eventName: 'user.created',
+      data: { id: '123' }
+    });
+
+    expect(errorHandler).not.toHaveBeenCalled();
+  });
+
+  test('It should time out instead of hanging on an unresponsive HTTP target', async () => {
+    const hangingServer = http.createServer(() => {
+      // Never respond
+    });
+
+    await new Promise<void>((resolve) => hangingServer.listen(0, resolve));
+    const address = hangingServer.address() as AddressInfo;
+
+    const errorHandler = vi.fn();
+    const mikroEvent = new MikroEvent({ errorHandler, fetchTimeout: 100 });
+
+    mikroEvent.addTarget({
+      name: 'hanging',
+      url: `http://localhost:${address.port}`,
+      events: ['user.created']
+    });
+
+    const result = await mikroEvent.emit('user.created', { id: '123' });
+
+    expect(result.success).toBe(false);
+    expect(result.errors.length).toBe(1);
+    expect(result.errors[0].target).toBe('hanging');
+    expect(errorHandler).toHaveBeenCalled();
+
+    await new Promise<void>((resolve, reject) =>
+      hangingServer.close((error) => (error ? reject(error) : resolve()))
+    );
+  });
+
+  test('It should throw a RangeError for an invalid maxListeners value', () => {
+    expect(() => new MikroEvent({ maxListeners: -1 })).toThrow(RangeError);
+    expect(() => new MikroEvent({ maxListeners: Number.NaN })).toThrow(
+      RangeError
+    );
+  });
+
+  test('It should bound raw request bodies and respond with 413', async () => {
+    const mikroEvent = new MikroEvent();
+    const middleware = mikroEvent.createMiddleware({ maxBodySize: 10 });
+
+    const req: any = {
+      method: 'POST',
+      on: vi.fn()
+    };
+
+    const res: any = {
+      statusCode: 0,
+      end: vi.fn(),
+      setHeader: vi.fn()
+    };
+
+    const handlers: Record<string, (chunk?: any) => void> = {};
+    req.on.mockImplementation((event: string, handler: any) => {
+      handlers[event] = handler;
+      return req;
+    });
+    req.destroy = vi.fn();
+
+    await middleware(req, res);
+
+    handlers.data(Buffer.from('this is definitely more than ten bytes'));
+
+    expect(res.statusCode).toBe(413);
+    expect(res.end).toHaveBeenCalledWith(
+      JSON.stringify({ error: 'Payload too large' })
+    );
+  });
+
+  test('It should respond with 405 for non-POST requests without a next callback', async () => {
+    const mikroEvent = new MikroEvent();
+    const middleware = mikroEvent.createMiddleware();
+
+    const req: any = { method: 'GET', on: vi.fn() };
+    const res: any = {
+      statusCode: 0,
+      end: vi.fn(),
+      setHeader: vi.fn()
+    };
+
+    await middleware(req, res);
+
+    expect(res.statusCode).toBe(405);
+    expect(res.setHeader).toHaveBeenCalledWith('Allow', 'POST');
+    expect(res.end).toHaveBeenCalled();
+  });
+});
+
+describe('Input validation', () => {
+  test('It should reject a target without a non-empty name', () => {
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const mikroEvent = new MikroEvent();
+
+    // @ts-expect-error - Intentionally invalid input
+    expect(mikroEvent.addTarget({ events: ['user.created'] })).toBe(false);
+    expect(
+      mikroEvent.addTarget({ name: '   ', events: ['user.created'] })
+    ).toBe(false);
+
+    consoleSpy.mockRestore();
+  });
+
+  test('It should not fail silently when a streaming request emits an error', async () => {
+    const mikroEvent = new MikroEvent();
+    const middleware = mikroEvent.createMiddleware();
+
+    const req: any = {
+      method: 'POST',
+      on: vi.fn()
+    };
+
+    const res: any = {
+      statusCode: 0,
+      end: vi.fn()
+    };
+
+    const next = vi.fn();
+    const handlers: Record<string, (arg?: any) => void> = {};
+    req.on.mockImplementation((event: string, handler: any) => {
+      handlers[event] = handler;
+      return req;
+    });
+
+    await middleware(req, res, next);
+
+    handlers.error(new Error('socket reset'));
+
+    expect(res.statusCode).toBe(400);
+    expect(next).toHaveBeenCalled();
   });
 });

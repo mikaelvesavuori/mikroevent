@@ -25,6 +25,8 @@
 npm install mikroevent -S
 ```
 
+Requires Node.js 18 or later (uses the built-in `fetch`).
+
 ## Usage
 
 ### Quick Start
@@ -73,6 +75,16 @@ mikroEvent.addEventToTarget('system_a', ['user.updated', 'user.deleted']);
 mikroEvent.removeTarget('system_a');
 ```
 
+### Async event handlers
+
+```typescript
+mikroEvent.on('user.created', async (user) => {
+  await notifyAuditLog(user);
+});
+```
+
+If an async handler rejects, the rejection is forwarded to the configured `errorHandler` instead of crashing the process.
+
 ### Receive events in the same system/process
 
 Set up an event listener to react to events.
@@ -107,16 +119,23 @@ await middleware(req, res, next);
 ## Configuration
 
 You may also optionally instantiate MikroEvent with a custom error handling function.
+Errors thrown by synchronous handlers, and unhandled rejections from asynchronous handlers, will be routed to this function.
 
 ```typescript
 const errorHandler = () => console.error('Run this on errors');
 const mikroEvent = new MikroEvent({ errorHandler });
 ```
 
-You can mute any non-critical message with the `isSilent` property set to false.
+You can mute any non-critical message with the `isSilent` property set to true.
 
 ```typescript
-const mikroEvent = new MikroEvent({ isSilent: false });
+const mikroEvent = new MikroEvent({ isSilent: true });
+```
+
+Outbound HTTP calls to external targets use `fetch` and will time out after 10 seconds by default. You can change this with `fetchTimeout` (in milliseconds).
+
+```typescript
+const mikroEvent = new MikroEvent({ fetchTimeout: 5000 });
 ```
 
 ## License
